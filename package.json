@@ -8,7 +8,8 @@
     "test:manifest": "node --test tests/phase2-manifest.test.js",
     "test:reconstruction": "node --test tests/phase3-reconstruction.test.js",
     "test:evidence": "node --test tests/phase4-evidence.test.js",
-    "test:library": "node --test tests/phase5-library.test.js"
+    "test:library": "node --test tests/phase5-library.test.js",
+    "test:retrieval": "node --test tests/phase6-retrieval.test.js"
   },
   "author": "John Joseph",
   "repository": {
@@ -43,7 +44,8 @@
     "NOTICE",
     "mcp-server/legacy-reconstruction.js",
     "mcp-server/evidence.js",
-    "mcp-server/evidence.d.ts"
+    "mcp-server/evidence.d.ts",
+    "mcp-server/retrieval.js"
   ],
   "engines": {
     "node": ">=18"

@@ -1,4 +1,5 @@
 import { createManifest, updateManifest, finishManifest, registerDerivation } from './meeting-manifest.js';
+import { retrieveEvidence, retrievalProperties } from './retrieval.js';
 /*
  * Copyright 2026 John Joseph
  *
@@ -987,6 +988,11 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       },
     },
     {
+      name: "retrieve_evidence",
+      description: "Retrieve verified local evidence by meeting, inclusive dates/time ranges, type, exact participant, lexical whole-word topic, action status and provenance. Returns transitive source references. Unknown metadata never matches a filter. Does not authorize disclosure or action. Legacy markdown remains available through search_recordings.",
+      inputSchema: { type: "object", additionalProperties: false, properties: retrievalProperties },
+    },
+    {
       name: "search_recordings",
       description:
         "Search across every meeting's notes and transcripts. Returns the matching line with " +
@@ -1052,6 +1058,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     case "get_status":      result = getStatus(); break;
     case "list_recordings":   result = adminList(args); break;
     case "get_recording":     result = adminGet(args); break;
+    case "retrieve_evidence": result = retrieveEvidence(RECORDINGS_DIR, args); break;
     case "search_recordings": result = adminSearch(args); break;
     case "delete_recording":  result = adminDelete(args); break;
     case "system_status":     result = adminStatus(); break;
