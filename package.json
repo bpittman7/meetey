@@ -19,7 +19,8 @@
     "test:local-mac": "node --test tests/phase13-local-mac.test.js",
     "test:observer": "node --test tests/phase14-observer.test.js",
     "test:authority": "node --test tests/phase15-authority.test.js",
-    "test:separation": "node --test tests/phase16-separation.test.js"
+    "test:separation": "node --test tests/phase16-separation.test.js",
+    "test:participation": "node --test tests/phase17-participation.test.js"
   },
   "author": "John Joseph",
   "repository": {
@@ -75,7 +76,9 @@
     "mcp-server/authority-engine.js",
     "mcp-server/authority-engine.d.ts",
     "mcp-server/delegate-operations.js",
-    "mcp-server/delegate-operations.d.ts"
+    "mcp-server/delegate-operations.d.ts",
+    "mcp-server/participation-engine.js",
+    "mcp-server/participation-engine.d.ts"
   ],
   "engines": {
     "node": ">=18"
