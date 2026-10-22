@@ -1,4 +1,3 @@
-import { readManifest } from './meeting-manifest.js';
 /*
  * Copyright 2026 John Joseph
  *
@@ -15,9 +14,10 @@ import { readManifest } from './meeting-manifest.js';
  * limitations under the License.
  */
 
-import { existsSync, readFileSync, readdirSync, statSync, rmSync } from "fs";
+import { existsSync, readFileSync, readdirSync, lstatSync, rmSync } from "fs";
 import { execFileSync } from "child_process";
 import { join } from "path";
+import { readManifest } from './meeting-manifest.js';
 
 const WAV_RE = /^(meetey-\d+)\.wav$/;
 const FRAMES_RE = /^(meetey-\d+)-frames$/;
@@ -55,8 +55,8 @@ function dirBytes(dir) {
       const nested = dirBytes(full);
       total += nested.bytes;
       count += nested.count;
-    } else {
-      total += statSync(full).size;
+    } else if (entry.isFile()) {
+      total += lstatSync(full).size;
       count += 1;
     }
   }
@@ -64,8 +64,10 @@ function dirBytes(dir) {
 }
 
 function fileEntry(path) {
-  if (!existsSync(path)) return null;
-  return { path, bytes: statSync(path).size };
+  try {
+    const stat = lstatSync(path);
+    return stat.isFile() ? { path, bytes: stat.size } : null;
+  } catch { return null; }
 }
 
 export function formatBytes(bytes) {
@@ -79,10 +81,9 @@ export function formatBytes(bytes) {
 }
 
 /**
- * Builds the library index by joining three independently-named things: WAVs and
- * frame directories keyed by session id, and markdown whose front matter points
- * back at a session. Notes written before 1.1.0 share the WAV's stem instead, so
- * that shape is matched too rather than silently dropped from the library.
+ * Loads manifest identities and existing references first, then fills missing
+ * associations from legacy filenames and markdown. Discovery is read-only:
+ * absent, stale or invalid sidecars never require migration to see a recording.
  */
 export function scanLibrary(recordingsDir) {
   if (!existsSync(recordingsDir)) return [];
@@ -106,90 +107,13 @@ export function scanLibrary(recordingsDir) {
     return sessions.get(id);
   };
 
-  const entries = readdirSync(recordingsDir, { withFileTypes: true });
-
-  for (const entry of entries) {
-    const full = join(recordingsDir, entry.name);
-
-    const wav = entry.isFile() && entry.name.match(WAV_RE);
-    if (wav) {
-      touch(wav[1]).files.audio = fileEntry(full);
-      continue;
-    }
-
-    const frames = entry.isDirectory() && entry.name.match(FRAMES_RE);
-    if (frames) {
-      const record = touch(frames[1]);
-      const { bytes, count } = dirBytes(full);
-      record.hasVideo = true;
-      record.files.frames = { path: full, bytes, fileCount: count };
-      const indexPath = join(full, "index.json");
-      if (existsSync(indexPath)) {
-        try {
-          const index = JSON.parse(readFileSync(indexPath, "utf8"));
-          record.keyframeCount = index.frameCount ?? (index.frames ?? []).length;
-          record.truncated = index.truncated === true;
-        } catch { /* a malformed index shouldn't hide the recording */ }
-      }
-      continue;
-    }
-  }
-
-  // Second pass: markdown carries the human metadata and has to find its session.
-  // Notes go first so that transcripts can fall back to their sibling's mapping.
-  const markdown = entries.filter((e) => e.isFile() && e.name.endsWith(".md"));
+  const entries = readdirSync(recordingsDir, { withFileTypes: true })
+    .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+  const owners = new Map();
+  const manifestKinds = new Map();
   const notesStemToSession = new Map();
-  const unclaimedTranscripts = [];
 
-  const resolveId = (name, front) => {
-    if (front.session) return front.session;
-    // Pre-1.1.0 notes sat alongside the WAV: `meetey-<epoch>.md`.
-    const legacy = name.match(/^(meetey-\d+)(-transcript)?\.md$/);
-    return legacy ? legacy[1] : null;
-  };
-
-  for (const pass of ["notes", "transcript"]) {
-    for (const entry of markdown) {
-      const isTranscript = entry.name.endsWith("-transcript.md");
-      if ((pass === "transcript") !== isTranscript) continue;
-
-      const full = join(recordingsDir, entry.name);
-      let text;
-      try { text = readFileSync(full, "utf8"); } catch { continue; }
-      const front = parseFrontMatter(text);
-      let id = resolveId(entry.name, front);
-
-      if (isTranscript) {
-        // A transcript is named for its notes file, so the convention resolves it
-        // even when the file itself carries no front matter.
-        if (!id) {
-          const stem = entry.name.slice(0, -"-transcript.md".length);
-          id = notesStemToSession.get(stem) ?? null;
-        }
-        if (!id) { unclaimedTranscripts.push({ name: entry.name, path: full }); continue; }
-        touch(id).files.transcript = fileEntry(full);
-        continue;
-      }
-
-      if (!id) continue;
-      const record = touch(id);
-      record.files.notes = fileEntry(full);
-      notesStemToSession.set(entry.name.slice(0, -".md".length), id);
-
-      if (front.recorded !== undefined) {
-        record.recordedAt = front.recorded;
-        record.dateBasis = 'front_matter_claim';
-      }
-      record.durationLabel = front.duration ?? record.durationLabel;
-      record.quality = front.quality ?? record.quality;
-      record.model = front.model ?? record.model;
-
-      const heading = text.match(/^##\s+(.+)$/m);
-      if (heading) record.title = heading[1].trim();
-    }
-  }
-
-  // Valid manifests are canonical metadata; legacy joins remain fallback.
+  // Load committed manifests first; filename/front-matter joins only fill gaps.
   // Never rewrite unknown/corrupt schemas or promote interrupted temp files.
   for (const entry of entries) {
     const match = entry.isFile() && entry.name.match(/^(meetey-\d+)\.meeting\.json$/);
@@ -210,11 +134,97 @@ export function scanLibrary(recordingsDir) {
       for (const ref of [...manifest.artifacts, ...manifest.derivedObjects]) {
         if (!['audio','frames','notes','transcript'].includes(ref.kind)) continue;
         const path = join(recordingsDir, ref.path);
-        if (!existsSync(path)) continue;
-        record.files[ref.kind] = ref.kind === 'frames'
-          ? (() => { const {bytes, count} = dirBytes(path); return {path, bytes, fileCount: count}; })() : fileEntry(path);
+        let file;
+        try {
+          if (ref.kind === 'frames') {
+            if (!lstatSync(path).isDirectory()) continue;
+            const {bytes, count} = dirBytes(path);
+            file = {path, bytes, fileCount: count};
+          } else file = fileEntry(path);
+        } catch { continue; }
+        if (!file) continue;
+        if (owners.has(ref.path) && owners.get(ref.path) !== record.sessionId) {
+          record.manifestError = 'Conflicting manifest file ownership: ' + ref.path;
+          touch(owners.get(ref.path)).manifestError = record.manifestError;
+          record.deletionBlocked = true;
+          touch(owners.get(ref.path)).deletionBlocked = true;
+          continue;
+        }
+        owners.set(ref.path, record.sessionId);
+        manifestKinds.set(ref.path, ref.kind);
+        record.files[ref.kind] = file;
+        if (ref.kind === 'notes') notesStemToSession.set(ref.path.slice(0, -3), record.sessionId);
       }
     } catch (e) { record.manifestError = e.message; }
+  }
+
+  for (const entry of entries) {
+    const full = join(recordingsDir, entry.name);
+
+    const wav = entry.isFile() && entry.name.match(WAV_RE);
+    if (wav) {
+      if (owners.has(entry.name)) continue;
+      touch(wav[1]).files.audio ??= fileEntry(full);
+      continue;
+    }
+
+    const frames = entry.isDirectory() && entry.name.match(FRAMES_RE);
+    if (frames) {
+      if (owners.has(entry.name)) continue;
+      const record = touch(frames[1]);
+      if (!record.files.frames) {
+        const { bytes, count } = dirBytes(full);
+        record.files.frames = { path: full, bytes, fileCount: count };
+      }
+      continue;
+    }
+  }
+
+  // Compatibility pass: markdown must find its session when not manifest-linked.
+  // Notes go first so that transcripts can fall back to their sibling's mapping.
+  const markdown = entries.filter((e) => e.isFile() && e.name.endsWith(".md"));
+  const unclaimedTranscripts = [];
+
+  const resolveId = (name, front) => {
+    if (front.session) return front.session;
+    // Pre-1.1.0 notes sat alongside the WAV: `meetey-<epoch>.md`.
+    const legacy = name.match(/^(meetey-\d+)(-transcript)?\.md$/);
+    return legacy ? legacy[1] : null;
+  };
+
+  for (const pass of ["notes", "transcript"]) {
+    for (const entry of markdown) {
+      const isTranscript = manifestKinds.has(entry.name)
+        ? manifestKinds.get(entry.name) === "transcript"
+        : entry.name.endsWith("-transcript.md");
+      if (manifestKinds.has(entry.name) && !["notes", "transcript"].includes(manifestKinds.get(entry.name))) continue;
+      if ((pass === "transcript") !== isTranscript) continue;
+
+      const full = join(recordingsDir, entry.name);
+      let text;
+      try { text = readFileSync(full, "utf8"); } catch { continue; }
+      const front = parseFrontMatter(text);
+      let id = owners.get(entry.name) ?? resolveId(entry.name, front);
+
+      if (isTranscript) {
+        // A transcript is named for its notes file, so the convention resolves it
+        // even when the file itself carries no front matter.
+        if (!id) {
+          const stem = entry.name.slice(0, -"-transcript.md".length);
+          id = notesStemToSession.get(stem) ?? null;
+        }
+        if (!id) { unclaimedTranscripts.push({ name: entry.name, path: full }); continue; }
+        touch(id).files.transcript ??= fileEntry(full);
+        continue;
+      }
+
+      if (!id) continue;
+      const record = touch(id);
+      record.files.notes ??= fileEntry(full);
+      notesStemToSession.set(entry.name.slice(0, -".md".length), id);
+
+
+    }
   }
 
   // A transcript whose notes file is gone would otherwise vanish from search.
@@ -228,6 +238,31 @@ export function scanLibrary(recordingsDir) {
 
   return [...sessions.values()]
     .map((record) => {
+      // Read metadata from the selected notes, including manifest-only filenames.
+      if (record.files.notes) {
+        try {
+          const text = readFileSync(record.files.notes.path, 'utf8');
+          const front = parseFrontMatter(text);
+          if (front.recorded !== undefined && record.dateBasis !== 'manifest') {
+            record.recordedAt = front.recorded;
+            record.dateBasis = 'front_matter_claim';
+          }
+          record.durationLabel = front.duration ?? null;
+          record.quality = front.quality ?? null;
+          record.model = front.model ?? null;
+          record.title = text.match(/^##\s+(.+)$/m)?.[1].trim() ?? null;
+        } catch { /* unavailable notes do not hide the rest of the meeting */ }
+      }
+      if (record.files.frames) {
+        // Surviving frames remain visible even when capture metadata is stale.
+        record.hasVideo = true;
+        try {
+          const indexPath = join(record.files.frames.path, 'index.json');
+          const index = fileEntry(indexPath) ? JSON.parse(readFileSync(indexPath, 'utf8')) : {};
+          record.keyframeCount = index.frameCount ?? (index.frames ?? []).length;
+          record.truncated = index.truncated === true;
+        } catch { /* missing/partial indexes never hide raw frames */ }
+      }
       const date = record.recordedAt ? new Date(record.recordedAt) : sessionDate(record.sessionId);
       const valid = date && !Number.isNaN(date.getTime());
       const bytes = Object.values(record.files)
@@ -345,6 +380,10 @@ export function searchRecordings(recordingsDir, query, { limit = 40, scope = "al
 export function deleteRecording(recordingsDir, { sessionId, confirm = false, keepNotes = false }) {
   const record = scanLibrary(recordingsDir).find((r) => r.sessionId === sessionId);
   if (!record) return { error: `No recording found for session ${sessionId}.` };
+
+  if (record.deletionBlocked) {
+    return { error: 'Deletion blocked by conflicting manifest file ownership.', sessionId };
+  }
 
   const targets = [];
   for (const [kind, file] of Object.entries(record.files)) {
