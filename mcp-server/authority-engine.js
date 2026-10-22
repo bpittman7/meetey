@@ -24,7 +24,7 @@ export function evaluateAuthority(mission, request) {
   const unknown=m.escalationPolicy.onUnknownAuthority;
   const decision=(allowed,reason)=>({effect:allowed?'allow':unknown,reason});
   const access=decision(r.resources.length>0 && r.resources.every(x=>m.knowledgeScope.resources.includes(x)),'exact_knowledge_scope');
-  const disclosure=decision(access.effect==='allow' && r.recipients.length>0 && r.resources.every(resource=>
+  const disclosure=decision(r.resources.length>0 && r.recipients.length>0 && r.resources.every(resource=>
     r.recipients.every(recipient=>m.disclosureScope.grants.some(g=>g.resource===resource && g.recipients.includes(recipient)))),'exact_resource_recipient_scope');
   const grants=m.authorityEnvelope.grants.filter(g=>g.action===r.action && g.scope.includes(r.scope));
   const conflict=grants.some(g=>g.approval==='principal_required') && grants.some(g=>g.approval==='preauthorized');
@@ -88,8 +88,6 @@ export function createAuthorityEngine({missions,ledger,authorize,missionId,bindi
           if (decisions[permission].effect==='allow' && authorize({...copy(context),permission})!==true)
             decisions[permission]={effect:'deny',reason:'independent_authorization_denied'};
         }
-        if (decisions.access.effect!=='allow' && decisions.disclosure.effect==='allow')
-          decisions.disclosure={effect:'deny',reason:'access_denied'};
       } catch {
         decisions=Object.fromEntries(['access','disclosure','action'].map(k=>[k,{effect:'deny',reason:'unavailable_or_unauthorized_policy'}]));
       }
