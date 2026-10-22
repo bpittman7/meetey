@@ -14,7 +14,8 @@
     "test:mission": "node --test tests/phase8-mission.test.js",
     "test:context": "node --test tests/phase9-context.test.js",
     "test:approval": "node --test tests/phase10-approval.test.js",
-    "test:identity": "node --test tests/phase11-identity.test.js"
+    "test:identity": "node --test tests/phase11-identity.test.js",
+    "test:runtime": "node --test tests/phase12-runtime.test.js"
   },
   "author": "John Joseph",
   "repository": {
@@ -59,7 +60,9 @@
     "mcp-server/mission-approval.js",
     "mcp-server/mission-approval.d.ts",
     "mcp-server/delegate-identity.js",
-    "mcp-server/delegate-identity.d.ts"
+    "mcp-server/delegate-identity.d.ts",
+    "mcp-server/delegate-runtime.js",
+    "mcp-server/delegate-runtime.d.ts"
   ],
   "engines": {
     "node": ">=18"
