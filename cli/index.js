@@ -29,6 +29,8 @@ Commands:
   watch     Watch for meetings and offer to record them
             (enable | disable | status | logs)
   reconstruct [directory] [--write]  Preview or persist legacy manifests
+  evidence <meeting-id> <directory> [whisper-json|-] [frame-index]
+            Export local typed evidence as JSON to stdout (read-only)
 
 Examples:
   npx jej2k5/meetey install
@@ -38,6 +40,13 @@ Examples:
 `;
 
 switch (command) {
+  case "evidence": {
+    const { importEvidence } = await import('../mcp-server/evidence.js');
+    if (args.length < 2 || args.length > 4) throw new Error('Usage: meetey evidence <meeting-id> <directory> [whisper-json|-] [frame-index]');
+    const [meetingId, root, whisper, frameIndexPath] = args;
+    console.log(JSON.stringify(importEvidence({ root, meetingId, whisperPath:whisper === '-' ? undefined : whisper, frameIndexPath }),null,2));
+    break;
+  }
   case "reconstruct": {
     const { reconstructLegacy } = await import("../mcp-server/legacy-reconstruction.js");
     const { homedir } = await import("node:os");

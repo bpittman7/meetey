@@ -6,7 +6,8 @@
   "scripts": {
     "test:baseline": "node --test tests/phase1-baseline.test.js",
     "test:manifest": "node --test tests/phase2-manifest.test.js",
-    "test:reconstruction": "node --test tests/phase3-reconstruction.test.js"
+    "test:reconstruction": "node --test tests/phase3-reconstruction.test.js",
+    "test:evidence": "node --test tests/phase4-evidence.test.js"
   },
   "author": "John Joseph",
   "repository": {
@@ -39,7 +40,9 @@
     "skill/SKILL.md",
     "LICENSE",
     "NOTICE",
-    "mcp-server/legacy-reconstruction.js"
+    "mcp-server/legacy-reconstruction.js",
+    "mcp-server/evidence.js",
+    "mcp-server/evidence.d.ts"
   ],
   "engines": {
     "node": ">=18"
