@@ -28,6 +28,7 @@ Commands:
   verify    Prove this machine can record and transcribe, by doing both
   watch     Watch for meetings and offer to record them
             (enable | disable | status | logs)
+  reconstruct [directory] [--write]  Preview or persist legacy manifests
 
 Examples:
   npx jej2k5/meetey install
@@ -37,6 +38,15 @@ Examples:
 `;
 
 switch (command) {
+  case "reconstruct": {
+    const { reconstructLegacy } = await import("../mcp-server/legacy-reconstruction.js");
+    const { homedir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dirs = args.filter(a=>a !== '--write');
+    if (dirs.length > 1 || dirs.some(a=>a.startsWith('-'))) throw new Error('Usage: meetey reconstruct [directory] [--write]');
+    console.log(JSON.stringify(reconstructLegacy(dirs[0] ?? join(homedir(),'.meetey','recordings'), {write:args.includes('--write')}),null,2));
+    break;
+  }
   case "install": {
     const { install } = await import("./commands/install.js");
     await install();

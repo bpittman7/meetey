@@ -176,7 +176,10 @@ export function scanLibrary(recordingsDir) {
       record.files.notes = fileEntry(full);
       notesStemToSession.set(entry.name.slice(0, -".md".length), id);
 
-      record.recordedAt = front.recorded ?? record.recordedAt;
+      if (front.recorded !== undefined) {
+        record.recordedAt = front.recorded;
+        record.dateBasis = 'front_matter_claim';
+      }
       record.durationLabel = front.duration ?? record.durationLabel;
       record.quality = front.quality ?? record.quality;
       record.model = front.model ?? record.model;
@@ -196,17 +199,20 @@ export function scanLibrary(recordingsDir) {
     try {
       const manifest = readManifest(recordingsDir, match[1]);
       record.manifest = manifest;
-      record.recordedAt = manifest.timestamps.startedAt;
+      if (!manifest.reconstruction) {
+        record.recordedAt = manifest.timestamps.startedAt;
+        record.dateBasis = 'manifest';
+      }
       record.captureMode = manifest.captureMode;
       record.lifecycle = manifest.lifecycle;
       record.source = manifest.source;
-      record.hasVideo = manifest.captureMode === 'audio_screen';
+      if (manifest.captureMode !== null) record.hasVideo = manifest.captureMode === 'audio_screen';
       for (const ref of [...manifest.artifacts, ...manifest.derivedObjects]) {
         if (!['audio','frames','notes','transcript'].includes(ref.kind)) continue;
         const path = join(recordingsDir, ref.path);
         if (!existsSync(path)) continue;
         record.files[ref.kind] = ref.kind === 'frames'
-          ? { path, bytes: dirBytes(path).bytes } : fileEntry(path);
+          ? (() => { const {bytes, count} = dirBytes(path); return {path, bytes, fileCount: count}; })() : fileEntry(path);
       }
     } catch (e) { record.manifestError = e.message; }
   }
@@ -232,6 +238,7 @@ export function scanLibrary(recordingsDir) {
         title: record.title ?? "Untitled",
         recordedAt: valid ? date.toISOString() : null,
         date: valid ? date.toISOString().slice(0, 10) : null,
+        dateBasis: valid ? (record.dateBasis ?? 'session_id') : null,
         totalBytes: bytes,
         totalSize: formatBytes(bytes),
         hasNotes: record.files.notes !== null,
@@ -342,7 +349,7 @@ export function deleteRecording(recordingsDir, { sessionId, confirm = false, kee
   const targets = [];
   for (const [kind, file] of Object.entries(record.files)) {
     if (!file) continue;
-    if (keepNotes && (kind === "notes" || kind === "transcript")) continue;
+    if (keepNotes && ['notes', 'transcript', 'manifest'].includes(kind)) continue;
     targets.push({ kind, path: file.path, bytes: file.bytes });
   }
 

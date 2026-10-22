@@ -29,6 +29,16 @@ function validRef(r) {
 }
 export function validateManifest(m) {
   if (m?.schemaVersion !== 1) throw new Error('Unsupported meeting manifest version');
+  if (m.reconstruction?.method === 'legacy-v1') {
+    if (!ID.test(m.meetingId) || m.lifecycle?.state !== 'unknown' || m.captureMode !== null ||
+        m.source?.startedBy !== null || m.source.bundleID !== null ||
+        !m.timestamps || !['createdAt','startedAt','stoppedAt'].every(k=>m.timestamps[k] === null) ||
+        !(m.timestamps.updatedAt === null || typeof m.timestamps.updatedAt === 'string' && Number.isFinite(Date.parse(m.timestamps.updatedAt))) ||
+        !Array.isArray(m.artifacts) || !m.artifacts.every(validRef) ||
+        !Array.isArray(m.derivedObjects) || !m.derivedObjects.every(r=>validRef(r) && Array.isArray(r.inputs) && r.inputs.every(p=>validRef({path:p}))) ||
+        !Array.isArray(m.provenance) || !Array.isArray(m.reconstruction.claims) || !Array.isArray(m.reconstruction.uncertainties)) throw new Error('Invalid reconstructed manifest');
+    return m;
+  }
   if (!ID.test(m.meetingId) || !['starting','recording','completed','interrupted','failed'].includes(m.lifecycle?.state) ||
       !['audio','audio_screen'].includes(m.captureMode) || !['mcp','watch'].includes(m.source?.startedBy) ||
       typeof m.source.bundleID !== 'string' || !m.timestamps ||

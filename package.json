@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test:baseline": "node --test tests/phase1-baseline.test.js",
-    "test:manifest": "node --test tests/phase2-manifest.test.js"
+    "test:manifest": "node --test tests/phase2-manifest.test.js",
+    "test:reconstruction": "node --test tests/phase3-reconstruction.test.js"
   },
   "author": "John Joseph",
   "repository": {
@@ -37,7 +38,8 @@
     "meetey-capture/entitlements.plist",
     "skill/SKILL.md",
     "LICENSE",
-    "NOTICE"
+    "NOTICE",
+    "mcp-server/legacy-reconstruction.js"
   ],
   "engines": {
     "node": ">=18"
