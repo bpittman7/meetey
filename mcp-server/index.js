@@ -1,3 +1,4 @@
+import { reasonAcrossMeetings, reasoningProperties } from './reasoning.js';
 import { createManifest, updateManifest, finishManifest, registerDerivation } from './meeting-manifest.js';
 import { retrieveEvidence, retrievalProperties } from './retrieval.js';
 /*
@@ -988,6 +989,11 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       },
     },
     {
+      name: "reason_across_meetings",
+      description: "Read-only cross-meeting decision timeline, exact repeated commitments and unresolved-as-recorded actions with verified supporting evidence. Separates deterministic derivation from withheld model inference. Grants no disclosure or action authority.",
+      inputSchema: { type: "object", additionalProperties: false, properties: reasoningProperties },
+    },
+    {
       name: "retrieve_evidence",
       description: "Retrieve verified local evidence by meeting, inclusive dates/time ranges, type, exact participant, lexical whole-word topic, action status and provenance. Returns transitive source references. Unknown metadata never matches a filter. Does not authorize disclosure or action. Legacy markdown remains available through search_recordings.",
       inputSchema: { type: "object", additionalProperties: false, properties: retrievalProperties },
@@ -1058,6 +1064,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     case "get_status":      result = getStatus(); break;
     case "list_recordings":   result = adminList(args); break;
     case "get_recording":     result = adminGet(args); break;
+    case "reason_across_meetings": result = reasonAcrossMeetings(RECORDINGS_DIR, args); break;
     case "retrieve_evidence": result = retrieveEvidence(RECORDINGS_DIR, args); break;
     case "search_recordings": result = adminSearch(args); break;
     case "delete_recording":  result = adminDelete(args); break;

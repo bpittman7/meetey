@@ -9,7 +9,8 @@
     "test:reconstruction": "node --test tests/phase3-reconstruction.test.js",
     "test:evidence": "node --test tests/phase4-evidence.test.js",
     "test:library": "node --test tests/phase5-library.test.js",
-    "test:retrieval": "node --test tests/phase6-retrieval.test.js"
+    "test:retrieval": "node --test tests/phase6-retrieval.test.js",
+    "test:reasoning": "node --test tests/phase7-reasoning.test.js"
   },
   "author": "John Joseph",
   "repository": {
@@ -45,7 +46,8 @@
     "mcp-server/legacy-reconstruction.js",
     "mcp-server/evidence.js",
     "mcp-server/evidence.d.ts",
-    "mcp-server/retrieval.js"
+    "mcp-server/retrieval.js",
+    "mcp-server/reasoning.js"
   ],
   "engines": {
     "node": ">=18"
