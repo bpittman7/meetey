@@ -4,7 +4,8 @@
   "description": "Local-first meeting capture and transcription for Claude Code",
   "type": "module",
   "scripts": {
-    "test:baseline": "node --test tests/phase1-baseline.test.js"
+    "test:baseline": "node --test tests/phase1-baseline.test.js",
+    "test:manifest": "node --test tests/phase2-manifest.test.js"
   },
   "author": "John Joseph",
   "repository": {
@@ -23,6 +24,7 @@
     "mcp-server/index.js",
     "mcp-server/quality.js",
     "mcp-server/library.js",
+    "mcp-server/meeting-manifest.js",
     "mcp-server/session-state.js",
     "mcp-server/watch-agent.js",
     "mcp-server/update-check.js",
@@ -40,6 +42,12 @@
   "engines": {
     "node": ">=18"
   },
-  "keywords": ["claude", "mcp", "meeting", "transcription", "whisper"],
+  "keywords": [
+    "claude",
+    "mcp",
+    "meeting",
+    "transcription",
+    "whisper"
+  ],
   "license": "Apache-2.0"
 }

@@ -1,3 +1,4 @@
+import { createManifest, updateManifest, finishManifest, registerDerivation } from '../mcp-server/meeting-manifest.js';
 /*
  * Copyright 2026 John Joseph
  *
@@ -276,6 +277,7 @@ function transcribeInBackground(wavPath) {
     // Turn it into something readable straight away. Notes need Claude; a
     // transcript does not, and leaving the meeting as a JSON blob until someone
     // opens an editor is how a recording ends up never being read at all.
+    registerDerivation(wavPath, wavPath + '.json', 'whisper_json', [wavPath], { tool: 'whisper.cpp', model: basename(MODEL_PATH) });
     const result = writeSessionTranscript({
       recordingsDir: RECORDINGS_DIR,
       sessionId: basename(wavPath, ".wav"),
@@ -316,6 +318,9 @@ function startRecording(window, mode) {
     args.push("--video", "--frames-dir", framesDir, "--window", String(window.windowID));
   }
 
+  try {
+    createManifest({ sessionId, outputPath, framesDir, startedBy: 'watch', bundleID: window.bundleID, label: window.title, windowID: framesDir ? window.windowID : null });
+  } catch (e) { log('Cannot persist meeting manifest: ' + e.message); return; }
   const child = spawn(CAPTURE_BINARY, args, { stdio: ["ignore", "ignore", "pipe"] });
   activeCapture = child;
 
@@ -324,7 +329,10 @@ function startRecording(window, mode) {
   child.stderr.on("data", (d) => {
     const text = d.toString();
     process.stderr.write(text);
-    if (/recording started/.test(text)) confirmedStart = true;
+    if (/recording started/.test(text)) {
+      confirmedStart = true;
+      updateManifest(outputPath, m => { m.lifecycle.state = 'recording'; });
+    }
     const reason = text.match(/auto-stop — (.+)/);
     if (reason) autoStopReason = reason[1].trim();
     if (/call ended — trimming/.test(text)) autoStopReason = "the call ended";
@@ -335,6 +343,7 @@ function startRecording(window, mode) {
   child.on("error", (e) => {
     activeCapture = null;
     clearActive(MEETEY_DIR);
+    finishManifest(outputPath, { state: 'failed', reason: e.message });
     log(`capture failed to start: ${e.message.split("\n")[0]}`);
   });
 
@@ -368,6 +377,7 @@ function startRecording(window, mode) {
     clearActive(MEETEY_DIR);
     // Say how it ended. "ended" alone reads the same whether it recorded an hour
     // or died during setup, which makes a failure indistinguishable from success.
+    finishManifest(outputPath, { state: code === 0 ? 'completed' : 'interrupted', reason: autoStopReason || signal || (code ? 'exit ' + code : null) });
     const how = signal ? `killed by ${signal}` : code === 0 ? "cleanly" : `exit ${code}`;
     log(`recording ${sessionId} ended (${how}${confirmedStart ? "" : ", never started capturing"})`);
 

@@ -1,3 +1,4 @@
+import { readManifest } from './meeting-manifest.js';
 /*
  * Copyright 2026 John Joseph
  *
@@ -183,6 +184,31 @@ export function scanLibrary(recordingsDir) {
       const heading = text.match(/^##\s+(.+)$/m);
       if (heading) record.title = heading[1].trim();
     }
+  }
+
+  // Valid manifests are canonical metadata; legacy joins remain fallback.
+  // Never rewrite unknown/corrupt schemas or promote interrupted temp files.
+  for (const entry of entries) {
+    const match = entry.isFile() && entry.name.match(/^(meetey-\d+)\.meeting\.json$/);
+    if (!match) continue;
+    const record = touch(match[1]);
+    record.files.manifest = fileEntry(join(recordingsDir, entry.name));
+    try {
+      const manifest = readManifest(recordingsDir, match[1]);
+      record.manifest = manifest;
+      record.recordedAt = manifest.timestamps.startedAt;
+      record.captureMode = manifest.captureMode;
+      record.lifecycle = manifest.lifecycle;
+      record.source = manifest.source;
+      record.hasVideo = manifest.captureMode === 'audio_screen';
+      for (const ref of [...manifest.artifacts, ...manifest.derivedObjects]) {
+        if (!['audio','frames','notes','transcript'].includes(ref.kind)) continue;
+        const path = join(recordingsDir, ref.path);
+        if (!existsSync(path)) continue;
+        record.files[ref.kind] = ref.kind === 'frames'
+          ? { path, bytes: dirBytes(path).bytes } : fileEntry(path);
+      }
+    } catch (e) { record.manifestError = e.message; }
   }
 
   // A transcript whose notes file is gone would otherwise vanish from search.

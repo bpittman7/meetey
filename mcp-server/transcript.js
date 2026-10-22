@@ -1,3 +1,4 @@
+import { registerDerivation } from './meeting-manifest.js';
 /*
  * Copyright 2026 John Joseph
  *
@@ -91,5 +92,6 @@ export function writeSessionTranscript({ recordingsDir, sessionId, jsonPath }) {
 
   const path = `${recordingsDir}/${sessionId}-transcript.md`;
   writeFileSync(path, renderTranscript({ sessionId, segments }));
+  registerDerivation(recordingsDir + '/' + sessionId + '.wav', path, 'transcript', [jsonPath], { tool: 'meetey-transcript', version: 1 });
   return { written: true, path, segments: segments.length };
 }

@@ -1,3 +1,4 @@
+import { createManifest, updateManifest, finishManifest, registerDerivation } from './meeting-manifest.js';
 /*
  * Copyright 2026 John Joseph
  *
@@ -297,6 +298,10 @@ function startRecording({
     if (windowID !== undefined) args.push("--window", String(windowID));
   }
 
+  try {
+    createManifest({ sessionId: id, outputPath, framesDir, startedBy: 'mcp', bundleID, label, windowID, displayID });
+  } catch (e) { return { error: 'Cannot persist meeting manifest: ' + e.message }; }
+
   const child = spawn(CAPTURE_BINARY, args, {
     stdio: ["ignore", "ignore", "pipe"],
     detached: false,
@@ -314,13 +319,19 @@ function startRecording({
   child.stderr.on("data", (d) => {
     const text = d.toString();
     process.stderr.write(text);
+    if (/recording started/.test(text)) updateManifest(outputPath, m => { m.lifecycle.state = 'recording'; });
     // The binary explains itself on the way out; keep the reason so the skill can
     // tell the user why a recording they didn't stop is no longer running.
     const reason = text.match(/auto-stop — (.+)/);
     if (reason) recording.autoStopReason = reason[1].trim();
   });
 
-  child.on("exit", () => {
+  child.on("error", (e) => {
+    finishManifest(outputPath, { state: 'failed', reason: e.message });
+    if (activeRecording?.sessionId === id) { activeRecording = null; clearActive(MEETEY_DIR); }
+  });
+  child.on("exit", (code, signal) => {
+    finishManifest(outputPath, { state: code === 0 ? 'completed' : 'interrupted', reason: recording.autoStopReason || signal || (code ? 'exit ' + code : null) });
     if (activeRecording?.sessionId === id) {
       const stoppedAt = new Date().toISOString();
       finishedRecording = { ...recording, process: null, stoppedAt };
@@ -546,6 +557,7 @@ function transcribe({ wavPath: filePath }) {
       return { error: "whisper-cli ran but produced no JSON output." };
     }
 
+    registerDerivation(filePath, jsonPath, 'whisper_json', [filePath], { tool: 'whisper.cpp', model: basename(MODEL_PATH), cacheReused: cached });
     const raw = JSON.parse(readFileSync(jsonPath, "utf8"));
     const rawSegments = raw.transcription ?? raw.segments ?? [];
 

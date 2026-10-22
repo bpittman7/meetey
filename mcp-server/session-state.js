@@ -1,3 +1,4 @@
+import { updateManifest } from './meeting-manifest.js';
 /*
  * Copyright 2026 John Joseph
  *
@@ -61,6 +62,13 @@ export function readActive(meeteyDir) {
   }
 
   if (!isAlive(record?.pid)) {
+    if (record?.outputPath) updateManifest(record.outputPath, m => {
+      if (['starting', 'recording'].includes(m.lifecycle.state)) {
+        m.lifecycle = { state: 'interrupted', reason: 'capture process no longer alive; actual stop time unknown' };
+        m.timestamps.stoppedAt = null;
+        m.provenance.push({ event: 'interruption_observed', at: new Date().toISOString() });
+      }
+    });
     clearActive(meeteyDir);
     return null;
   }
