@@ -11,7 +11,8 @@
     "test:library": "node --test tests/phase5-library.test.js",
     "test:retrieval": "node --test tests/phase6-retrieval.test.js",
     "test:reasoning": "node --test tests/phase7-reasoning.test.js",
-    "test:mission": "node --test tests/phase8-mission.test.js"
+    "test:mission": "node --test tests/phase8-mission.test.js",
+    "test:context": "node --test tests/phase9-context.test.js"
   },
   "author": "John Joseph",
   "repository": {
@@ -50,7 +51,9 @@
     "mcp-server/retrieval.js",
     "mcp-server/reasoning.js",
     "mcp-server/meeting-mission.js",
-    "mcp-server/meeting-mission.d.ts"
+    "mcp-server/meeting-mission.d.ts",
+    "mcp-server/mission-context.js",
+    "mcp-server/mission-context.d.ts"
   ],
   "engines": {
     "node": ">=18"
