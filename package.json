@@ -3,6 +3,9 @@
   "version": "2.0.0",
   "description": "Local-first meeting capture and transcription for Claude Code",
   "type": "module",
+  "scripts": {
+    "test:baseline": "node --test tests/phase1-baseline.test.js"
+  },
   "author": "John Joseph",
   "repository": {
     "type": "git",

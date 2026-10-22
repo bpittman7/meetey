@@ -38,6 +38,7 @@ import { spawn, execFileSync } from "child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { homedir } from "os";
 import { basename, dirname, join, resolve } from "path";
+import { pathToFileURL } from "url";
 import { readActive, writeActive, clearActive, writePending, activeStatePath } from "../mcp-server/session-state.js";
 import { writeHealth, watchPaths } from "../mcp-server/watch-agent.js";
 import { resolveWhisper } from "../mcp-server/whisper.js";
@@ -91,7 +92,7 @@ const healthCtx = { meeteyDir: MEETEY_DIR, home: HOME };
  */
 const HANDLED_PATH = join(MEETEY_DIR, "state", "watch-handled.json");
 
-function loadHandled() {
+export function loadHandled() {
   try {
     return new Set(JSON.parse(readFileSync(HANDLED_PATH, "utf8")));
   } catch {
@@ -549,9 +550,11 @@ function selfTest() {
   process.exit(1);
 }
 
-if (process.argv.includes("--selftest")) {
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isMain && process.argv.includes("--selftest")) {
   selfTest();
-} else {
+} else if (isMain) {
   /**
  * The agent's menu bar presence, for exactly as long as the agent runs.
  *
