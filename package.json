@@ -15,7 +15,8 @@
     "test:context": "node --test tests/phase9-context.test.js",
     "test:approval": "node --test tests/phase10-approval.test.js",
     "test:identity": "node --test tests/phase11-identity.test.js",
-    "test:runtime": "node --test tests/phase12-runtime.test.js"
+    "test:runtime": "node --test tests/phase12-runtime.test.js",
+    "test:local-mac": "node --test tests/phase13-local-mac.test.js"
   },
   "author": "John Joseph",
   "repository": {
@@ -62,7 +63,10 @@
     "mcp-server/delegate-identity.js",
     "mcp-server/delegate-identity.d.ts",
     "mcp-server/delegate-runtime.js",
-    "mcp-server/delegate-runtime.d.ts"
+    "mcp-server/delegate-runtime.d.ts",
+    "mcp-server/local-mac-adapter.js",
+    "mcp-server/local-mac-adapter.d.ts",
+    "mcp-server/meeting-detection.js"
   ],
   "engines": {
     "node": ">=18"
