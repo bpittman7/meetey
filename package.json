@@ -24,7 +24,8 @@
     "test:voice": "node --test tests/phase18-voice.test.js",
     "test:escalation": "node --test tests/phase19-escalation.test.js",
     "test:classes": "node --test tests/phase20-classes.test.js",
-    "test:generation": "node --test tests/phase21-generation.test.js"
+    "test:generation": "node --test tests/phase21-generation.test.js",
+    "test:delegation": "node --test tests/phase22-delegation.test.js"
   },
   "author": "John Joseph",
   "repository": {

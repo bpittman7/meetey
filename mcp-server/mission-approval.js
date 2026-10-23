@@ -4,7 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { validateMission } from './meeting-mission.js';
+import {validateMeetingClass} from './meeting-class.js';
 const copy = v => structuredClone(v);
+export function meetingClassBinding(policy) {
+  validateMeetingClass(policy);
+  return {revision:policy.revision,sha256:createHash('sha256').update(JSON.stringify(policy)).digest('hex')};
+}
 export function missionBinding(mission) {
   validateMission(mission);
   return {revision:mission.revision, sha256:createHash('sha256').update(JSON.stringify(mission)).digest('hex')};
@@ -27,6 +32,12 @@ export function openMissionLedger(directory, {authorize} = {}) {
     try {
       const db = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : {version:1,records:[]};
       if (db.version !== 1 || !Array.isArray(db.records)) throw Error('Invalid ledger');
+      if (db.classTrust === undefined) db.classTrust = [];
+      if (!Array.isArray(db.classTrust)) throw Error('Invalid class trust');
+      for (const t of db.classTrust) {
+        if (!same(t.binding,meetingClassBinding(t.policy)) || typeof t.generation !== 'string' ||
+            typeof t.active !== 'boolean' || !Array.isArray(t.history)) throw Error('Invalid class trust');
+      }
       for (const r of db.records) {
         if (!same(r.binding,missionBinding(r.mission)) || !Array.isArray(r.history) ||
             !['draft','review','approved','rejected','revoked','active','completed'].includes(r.state)) throw Error('Invalid ledger');
@@ -45,10 +56,11 @@ export function openMissionLedger(directory, {authorize} = {}) {
       return copy(result);
     } finally { fs.rmdirSync(lock); }
   }
-  function permit(action,actorId,mission) {
+  function permit(action,actorId,mission,classTrust) {
     let allow = false;
     if (actorId !== mission.delegateIdentity.principalId) throw Error('Principal required');
-    try { allow = authorize({action,actorId,mission:copy(mission),binding:missionBinding(mission)}) === true; } catch {}
+    try { allow = authorize({action,actorId,mission:copy(mission),binding:missionBinding(mission),
+      ...(classTrust ? {classTrust:copy(classTrust)} : {})}) === true; } catch {}
     if (!allow) throw Error('Authority denied');
   }
   function get(db,id) {
@@ -56,13 +68,48 @@ export function openMissionLedger(directory, {authorize} = {}) {
     if (!r) throw Error('Unknown mission');
     return r;
   }
-  function approvalValid(r) {
+  function approvalValid(r,db) {
+    if (r.approval?.source === 'class') {
+      const t=db.classTrust.find(t=>t.generation===r.approval.generation);
+      if (!t?.active || !r.mission.meetingClass ||
+          !same(t.binding,meetingClassBinding(r.mission.meetingClass))) return false;
+    }
     return r.approval?.actorId === r.mission.delegateIdentity.principalId && same(r.approval?.binding,r.binding);
   }
   function audit(r,action,actorId) {
-    r.history.push({action,actorId,state:r.state,mission:copy(r.mission),binding:copy(r.binding),at:new Date().toISOString()});
+    r.history.push({action,actorId,state:r.state,approval:copy(r.approval),mission:copy(r.mission),binding:copy(r.binding),at:new Date().toISOString()});
   }
   return {
+    trustClass(policy,actorId) {
+      policy=copy(validateMeetingClass(policy));
+      return transaction(db=>{
+        const t={policy,binding:meetingClassBinding(policy),generation:randomUUID(),active:true,
+          history:[{action:'trust',actorId,at:new Date().toISOString()}]};
+        permit('trust_class',actorId,policy.defaults,t);
+        db.classTrust.push(t); return {result:t,write:true};
+      });
+    },
+    revokeClass(generation,actorId) {
+      return transaction(db=>{
+        const t=db.classTrust.find(t=>t.generation===generation);
+        if (!t) throw Error('Unknown class trust');
+        permit('revoke_class',actorId,t.policy.defaults,t);
+        t.active=false; t.history.push({action:'revoke',actorId,at:new Date().toISOString()});
+        return {result:t,write:true};
+      });
+    },
+    delegate(id,expected,actorId,generation) {
+      return transaction(db=>{
+        const r=get(db,id), t=db.classTrust.find(t=>t.generation===generation);
+        if (!same(expected,r.binding) || !['draft','review'].includes(r.state) ||
+            !t?.active || !r.mission.meetingClass ||
+            !same(t.binding,meetingClassBinding(r.mission.meetingClass))) throw Error('Trusted exact class required');
+        permit('delegate',actorId,r.mission,t);
+        r.approval={actorId,binding:copy(r.binding),source:'class',generation};
+        r.state='approved'; audit(r,'delegate',actorId);
+        return {result:r,write:true};
+      });
+    },
     get(id) { return transaction(db=>({result:get(db,id)})); },
     create(mission,actorId) {
       mission = copy(validateMission(mission));
@@ -88,7 +135,7 @@ export function openMissionLedger(directory, {authorize} = {}) {
           permit(action,actorId,next);
           r.mission = next; r.binding = missionBinding(next); r.approval = null;
         }
-        if (action === 'activate' && !approvalValid(r)) throw Error('Exact approval required');
+        if (action === 'activate' && !approvalValid(r,db)) throw Error('Exact approval required');
         r.state = destinations[action];
         if (action === 'approve') r.approval = {actorId,binding:copy(r.binding)};
         if (['revoke','reject'].includes(action)) r.approval = null;
@@ -100,7 +147,7 @@ export function openMissionLedger(directory, {authorize} = {}) {
     requireAttendance(id,expected,actorId) {
       return transaction(db=>{
         const r = get(db,id);
-        if (!same(expected,r.binding) || !['approved','active'].includes(r.state) || !approvalValid(r)) throw Error('Approved mission required');
+        if (!same(expected,r.binding) || !['approved','active'].includes(r.state) || !approvalValid(r,db)) throw Error('Approved mission required');
         permit('attend',actorId,r.mission);
         return {result:{mission:r.mission,binding:r.binding,delegateIdentity:r.mission.delegateIdentity}};
       });
