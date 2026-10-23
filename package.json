@@ -23,7 +23,8 @@
     "test:participation": "node --test tests/phase17-participation.test.js",
     "test:voice": "node --test tests/phase18-voice.test.js",
     "test:escalation": "node --test tests/phase19-escalation.test.js",
-    "test:classes": "node --test tests/phase20-classes.test.js"
+    "test:classes": "node --test tests/phase20-classes.test.js",
+    "test:generation": "node --test tests/phase21-generation.test.js"
   },
   "author": "John Joseph",
   "repository": {
@@ -87,7 +88,9 @@
     "mcp-server/escalation-ladder.js",
     "mcp-server/escalation-ladder.d.ts",
     "mcp-server/meeting-class.js",
-    "mcp-server/meeting-class.d.ts"
+    "mcp-server/meeting-class.d.ts",
+    "mcp-server/mission-generation.js",
+    "mcp-server/mission-generation.d.ts"
   ],
   "engines": {
     "node": ">=18"
