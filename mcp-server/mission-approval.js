@@ -81,6 +81,8 @@ export function openMissionLedger(directory, {authorize} = {}) {
         permit(action,actorId,r.mission);
         if (action === 'modify') {
           const next = copy(validateMission(replacement));
+          if (r.mission.meetingClass && JSON.stringify(next.meetingClass) !== JSON.stringify(r.mission.meetingClass))
+            throw Error('Meeting class snapshot cannot be removed or replaced');
           if (next.missionId !== id || next.revision !== r.mission.revision + 1 ||
               next.delegateIdentity.principalId !== r.mission.delegateIdentity.principalId) throw Error('Invalid revision');
           permit(action,actorId,next);

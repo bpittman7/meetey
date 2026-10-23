@@ -3,6 +3,7 @@
  * Unless required by applicable law or agreed to in writing, software is
  * distributed on an AS IS BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND.
  */
+import {assertClassNarrowing} from './meeting-class.js';
 /** Portable intent only: validation never authenticates or grants authority. */
 export const MISSION_VERSION = 1;
 const text = v => typeof v === 'string' && v.trim().length > 0;
@@ -16,7 +17,7 @@ function strings(v) {
 }
 function choice(v, values) { if (!values.includes(v)) fail(); }
 export function validateMission(m) {
-  fields(m, ['schemaVersion', 'missionId', 'revision', 'objective', 'desiredOutcomes', 'agenda', 'delegateIdentity', 'knowledgeScope', 'disclosureScope', 'authorityEnvelope', 'escalationPolicy', 'meetingPolicy']);
+  fields(m, ['schemaVersion', 'missionId', 'revision', 'objective', 'desiredOutcomes', 'agenda', 'delegateIdentity', 'knowledgeScope', 'disclosureScope', 'authorityEnvelope', 'escalationPolicy', 'meetingPolicy', ...(m && Object.hasOwn(m,'meetingClass') ? ['meetingClass'] : [])]);
   if (m.schemaVersion !== 1 || !text(m.missionId) || !Number.isSafeInteger(m.revision) || m.revision < 1 || !text(m.objective)) fail();
   strings(m.desiredOutcomes);
   if (!Array.isArray(m.agenda)) fail();
@@ -55,6 +56,7 @@ export function validateMission(m) {
   choice(p.screenCaptureConsent, ['per_meeting_opt_in']);
   if (p.participation === 'observer' && m.authorityEnvelope.grants.length) fail();
   if (p.participation === 'supervised' && m.authorityEnvelope.grants.some(g => g.approval !== 'principal_required')) fail();
+  if (Object.hasOwn(m,'meetingClass')) assertClassNarrowing(m,m.meetingClass);
   return m;
 }
 export function createMission({ missionId, objective, delegateIdentity }) {

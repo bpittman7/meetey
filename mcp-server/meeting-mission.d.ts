@@ -2,6 +2,7 @@
  * http://www.apache.org/licenses/LICENSE-2.0 */
 export type DelegateIdentity = { delegateId: string; principalId: string; displayName: string; disclosure: string };
 export type MeetingMission = {
+  meetingClass?: import('./meeting-class.js').MeetingClass;
   schemaVersion: 1; missionId: string; revision: number; objective: string;
   desiredOutcomes: string[];
   agenda: { topic: string; desiredOutcome: string | null }[];
