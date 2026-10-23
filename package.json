@@ -21,7 +21,8 @@
     "test:authority": "node --test tests/phase15-authority.test.js",
     "test:separation": "node --test tests/phase16-separation.test.js",
     "test:participation": "node --test tests/phase17-participation.test.js",
-    "test:voice": "node --test tests/phase18-voice.test.js"
+    "test:voice": "node --test tests/phase18-voice.test.js",
+    "test:escalation": "node --test tests/phase19-escalation.test.js"
   },
   "author": "John Joseph",
   "repository": {
@@ -81,7 +82,9 @@
     "mcp-server/participation-engine.js",
     "mcp-server/participation-engine.d.ts",
     "mcp-server/voice-runtime.js",
-    "mcp-server/voice-runtime.d.ts"
+    "mcp-server/voice-runtime.d.ts",
+    "mcp-server/escalation-ladder.js",
+    "mcp-server/escalation-ladder.d.ts"
   ],
   "engines": {
     "node": ">=18"
