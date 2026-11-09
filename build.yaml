@@ -27,6 +27,7 @@
         "exec",
         "--ignore-user-config",
         "--dangerously-bypass-approvals-and-sandbox",
+        "--json",
         "--output-last-message",
         "{output}",
         "{prompt}"
@@ -45,7 +46,10 @@
         "{prompt}",
         "--no-session-persistence",
         "--tools",
-        "Read,Grep,Glob"
+        "Read,Grep,Glob",
+        "--output-format",
+        "stream-json",
+        "--verbose"
       ],
       "prompt_lineage": "meetey-v3",
       "protocol_version": "buildctl-review-v2",
