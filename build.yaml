@@ -22,7 +22,7 @@
     "max_daily_cost_usd": 80,
     "max_debate_rounds": 3,
     "max_phase_attempts": 6,
-    "max_phase_minutes": 120,
+    "max_phase_minutes": 90,
     "max_review_format_attempts": 4,
     "max_semantic_review_attempts": 10
   },
