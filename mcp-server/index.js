@@ -1,3 +1,4 @@
+import { registerTypedEvidence } from './typed-evidence.js';
 import { reasonAcrossMeetings, reasoningProperties } from './reasoning.js';
 import { createManifest, updateManifest, finishManifest, registerDerivation } from './meeting-manifest.js';
 import { retrieveEvidence, retrievalProperties } from './retrieval.js';
@@ -989,6 +990,15 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       },
     },
     {
+      name: "register_typed_evidence",
+      description: "Explicit local decision and action-item registration from notes with exact Whisper segment citations. No model or network; no action authority.",
+      inputSchema: { type: "object", additionalProperties: false, required: ["meetingId"], properties: {
+        meetingId: {type:"string"},
+        notesPath: {type:"string",description:"Relative recordings path; defaults to the meeting notes."},
+        transcriptPath: {type:"string",description:"Relative recordings path; defaults to meetingId.wav.json."},
+      } },
+    },
+    {
       name: "reason_across_meetings",
       description: "Read-only cross-meeting decision timeline, exact repeated commitments and unresolved-as-recorded actions with verified supporting evidence. Separates deterministic derivation from withheld model inference. Grants no disclosure or action authority.",
       inputSchema: { type: "object", additionalProperties: false, properties: reasoningProperties },
@@ -1064,6 +1074,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     case "get_status":      result = getStatus(); break;
     case "list_recordings":   result = adminList(args); break;
     case "get_recording":     result = adminGet(args); break;
+    case "register_typed_evidence": result = registerTypedEvidence(RECORDINGS_DIR, args); break;
     case "reason_across_meetings": result = reasonAcrossMeetings(RECORDINGS_DIR, args); break;
     case "retrieve_evidence": result = retrieveEvidence(RECORDINGS_DIR, args); break;
     case "search_recordings": result = adminSearch(args); break;

@@ -4,6 +4,7 @@ export type Provenance =
   | { kind: 'source'; path: string; sha256: string; pointer: string }
   | { kind: 'object'; id: string };
 type Base = {
+  citation?: { transcript_path: string; transcript_sha256: string; segment_index: number; start: number; end: number };
   id: string;
   text: string;
   producer: { tool: string; version: string };

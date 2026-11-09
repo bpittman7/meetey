@@ -54,10 +54,17 @@ function producer(p) {
   if (!text(p.tool) || !text(p.version)) fail('producer required');
 }
 function validateObject(o) {
-  keys(o, ['id', 'type', 'text', 'basis', 'provenance', 'producer', 'rationale', 'fromMs', 'toMs', 'offsetMs', 'speaker', 'assignee', 'due', 'status']);
+  keys(o, ['id', 'type', 'text', 'basis', 'provenance', 'producer', 'rationale', 'fromMs', 'toMs', 'offsetMs', 'speaker', 'assignee', 'due', 'status', 'citation']);
   if (!TYPES.includes(o.type) || !text(o.text) || !['observed', 'inferred'].includes(o.basis)) fail('type, text or basis');
   if (o.id !== evidenceObject(o).id) fail('object content identity');
   producer(o.producer);
+  if (o.citation !== undefined) {
+    const c = o.citation;
+    keys(c, ['transcript_path', 'transcript_sha256', 'segment_index', 'start', 'end']);
+    if (!ASSERTIONS.includes(o.type) || !relativePath(c.transcript_path) || !/^[a-f0-9]{64}$/.test(c.transcript_sha256) || !Number.isSafeInteger(c.segment_index) || c.segment_index < 0 || !Number.isFinite(c.start) || !Number.isFinite(c.end) || c.start < 0 || c.end <= c.start) fail('segment citation');
+    if (!o.provenance?.some(p => p.kind === 'source' && p.path === c.transcript_path && p.sha256 === c.transcript_sha256 && new RegExp('^/(transcription|segments)/'+c.segment_index+'$').test(p.pointer))) fail('citation provenance mismatch');
+  }
+
   if (!Array.isArray(o.provenance) || !o.provenance.length) fail('support required');
   for (const p of o.provenance) {
     if (p?.kind === 'source') {
@@ -78,7 +85,9 @@ function validateObject(o) {
   if (o.type === 'action' && (!(o.assignee === null || text(o.assignee)) || !(o.due === null || text(o.due)) || !['proposed', 'committed', 'completed', 'unknown'].includes(o.status))) fail('action metadata');
 }
 function pointerValue(bytes, pointer) {
-  let value = JSON.parse(bytes.toString('utf8'));
+  let value;
+  try { value = JSON.parse(bytes.toString('utf8')); }
+  catch(e) { if (pointer === '') return bytes.toString('utf8'); throw e; }
   for (const token of pointer === '' ? [] : pointer.slice(1).split('/')) {
     const key = token.replace(/~1/g, '/').replace(/~0/g, '~');
     if (!value || typeof value !== 'object' || !Object.hasOwn(value, key)) fail('unresolved source selector');
@@ -116,6 +125,11 @@ export function validateEvidence(bundle, { root } = {}) {
         if (source.bytes) {
           if (hash(source.bytes) !== p.sha256) fail('source content changed: ' + p.path);
           const selected = pointerValue(source.bytes, p.pointer);
+          if (o.citation && p.path === o.citation.transcript_path) {
+            const start = selected.offsets?.from !== undefined ? selected.offsets.from / 1000 : selected.start;
+            const end = selected.offsets?.to !== undefined ? selected.offsets.to / 1000 : selected.end;
+            if (start !== o.citation.start || end !== o.citation.end) fail('citation range mismatch');
+          }
           if (!ASSERTIONS.includes(o.type) && selected !== o.text) fail('observation does not match source text');
           if (!ASSERTIONS.includes(o.type)) {
             const parent = pointerValue(source.bytes, p.pointer.slice(0,p.pointer.lastIndexOf('/')));
